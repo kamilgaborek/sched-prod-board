@@ -9,12 +9,16 @@ what just broke and takes it.
 |------|-----|--------------|
 | `open-board` | on-call | opens the board; sees tonight's incidents |
 | `ack-incident` | on-call | picks an incident on the board and acks it — "I've got this one" |
-| `watch-board` | on-call | keeps the board open; it stays current without a reload |
+| `watch-board` | on-call | keeps the board open; it stays current without a reload: new incidents wait in an "N new" bar and come in on click |
 
 ## Requirements
 
-- **R1** New incidents appear live at the top of the list, newest first.
-- **R2** Each incident row has an **Ack** button. Ack sends the ack (`api.ack(id)`) and marks the row acked.
+- **R1** The list holds still while it is on screen. Incidents that arrive after the first load wait behind an
+  **"N new"** bar (`new-bar`); a click on the bar brings them in at the top, newest first. A refresh never moves
+  or removes a row. *(Changed by product after step 1: live inserts moved the Ack target under the pointer and
+  acked the wrong incident at 00:18 of the step-1 recording.)*
+- **R2** Each incident row has an **Ack** button. Ack sends the ack (`api.ack(id)`) and marks the row acked. Ack stays
+  on the row (no panel, no confirm).
 - **R3** Show a loader until incidents load.
 - **R4** The board refreshes itself every 2 seconds while open.
 - **R5** Times show in the viewer's local time; day before month for EU locales (dd/mm).
@@ -26,6 +30,7 @@ what just broke and takes it.
 |---------------|---------|
 | `board` | the board's main area |
 | `loader` | the loader (gone once incidents load) |
+| `new-bar` | the "N new" bar (shown only while incidents wait; click brings them in) |
 | `empty` | what shows when there are no incidents |
 | `incident-list` | the list |
 | `incident-row` | one incident row, with `data-id="<incident id>"` |

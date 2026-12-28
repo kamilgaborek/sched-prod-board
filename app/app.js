@@ -7,6 +7,7 @@ const list = document.querySelector('[data-testid="incident-list"]');
 const loader = document.querySelector('[data-testid="loader"]');
 const empty = document.querySelector('[data-testid="empty"]');
 const updated = document.querySelector('.updated');
+const newBar = document.querySelector('[data-testid="new-bar"]');
 
 // R5: viewer's local time zone and locale order (en-GB, de-DE, … → day before month).
 const timeFormat = new Intl.DateTimeFormat(navigator.languages, {
@@ -67,30 +68,41 @@ async function onAck(id, li) {
   }
 }
 
-// R1: newest first; new incidents go on top. Existing rows are reused, not rebuilt.
-function render(incidents) {
-  const sorted = [...incidents].sort((a, b) => b.openedAt.localeCompare(a.openedAt));
-  const seen = new Set();
-  let prev = null;
-  for (const i of sorted) {
-    seen.add(i.id);
-    let li = rows.get(i.id);
-    if (!li) {
-      li = rowFor(i);
-      rows.set(i.id, li);
-    }
-    const want = prev ? prev.nextSibling : list.firstChild;
-    if (li !== want) list.insertBefore(li, want);
-    prev = li;
+// R1 (as product decided after step 1): the list holds still while it is on screen. Incidents that
+// arrive after the first load wait in `pending`; the "N new" bar brings them in on top, newest first,
+// when on-call clicks it. Rows are never moved or taken off by a refresh, so Ack stays on the row aimed at.
+const pending = new Map(); // incident id → incident, not on the board yet
+const byNewest = (a, b) => b.openedAt.localeCompare(a.openedAt);
+
+function prepend(incidents) {
+  const first = list.firstChild;
+  for (const i of [...incidents].sort(byNewest)) {
+    const li = rowFor(i);
+    rows.set(i.id, li);
+    list.insertBefore(li, first);
   }
-  for (const [id, li] of rows) {
-    if (!seen.has(id)) {
-      li.remove();
-      rows.delete(id);
-    }
-  }
-  empty.hidden = sorted.length > 0;
 }
+
+function showBar() {
+  const n = pending.size;
+  newBar.hidden = n === 0;
+  newBar.textContent = n === 1 ? '1 new incident · show' : `${n} new incidents · show`;
+}
+
+function render(incidents) {
+  const fresh = incidents.filter((i) => !rows.has(i.id) && !pending.has(i.id));
+  if (rows.size === 0) prepend(fresh); // nothing on screen to hold still yet
+  else for (const i of fresh) pending.set(i.id, i);
+  showBar();
+  empty.hidden = rows.size > 0;
+}
+
+newBar.addEventListener('click', () => {
+  prepend(pending.values());
+  pending.clear();
+  showBar();
+  empty.hidden = rows.size > 0;
+});
 
 function loaded() {
   loader.remove(); // R3: gone once incidents load
